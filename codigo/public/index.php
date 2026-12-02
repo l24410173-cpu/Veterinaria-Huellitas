@@ -110,6 +110,509 @@ if ($page === 'clientes') {
     exit;
 }
 
+
+
+if ($page === 'mascotas') {
+    requireRole(['administrador']);
+
+    $mensajeMascotas = '';
+    $errorMascotas = '';
+
+    // Registrar una mascota
+    if ($_SERVER['REQUEST_METHOD'] === 'POST'
+        && ($_POST['action'] ?? '') === 'crear_mascota') {
+
+        $clienteId = filter_var($_POST['cliente_id'] ?? '', FILTER_VALIDATE_INT);
+        $nombre = trim((string)($_POST['nombre'] ?? ''));
+        $especie = trim((string)($_POST['especie'] ?? ''));
+        $raza = trim((string)($_POST['raza'] ?? ''));
+        $fecha = trim((string)($_POST['fecha_nacimiento'] ?? ''));
+        $peso = trim((string)($_POST['peso'] ?? ''));
+        $sexo = (string)($_POST['sexo'] ?? 'No especificado');
+        $notas = trim((string)($_POST['notas'] ?? ''));
+
+        $sexosPermitidos = ['Macho', 'Hembra', 'No especificado'];
+
+        if (!$clienteId || $nombre === '' || $especie === '') {
+            $errorMascotas = 'Selecciona un propietario y completa el nombre y la especie.';
+        } elseif (!in_array($sexo, $sexosPermitidos, true)) {
+            $errorMascotas = 'Selecciona un sexo válido.';
+        } elseif ($peso !== '' && (!is_numeric($peso) || (float)$peso < 0)) {
+            $errorMascotas = 'El peso debe ser un número igual o mayor que cero.';
+        } elseif ($fecha !== '' && (
+            !DateTimeImmutable::createFromFormat('!Y-m-d', $fecha)
+            || DateTimeImmutable::createFromFormat('!Y-m-d', $fecha)->format('Y-m-d') !== $fecha
+        )) {
+            $errorMascotas = 'La fecha de nacimiento no es válida.';
+        } else {
+            try {
+                $pdo = Database::connection();
+
+                $verificar = $pdo->prepare(
+                    'SELECT id FROM clientes WHERE id = ?'
+                );
+                $verificar->execute([$clienteId]);
+
+                if (!$verificar->fetch()) {
+                    $errorMascotas = 'El propietario seleccionado no existe.';
+                } else {
+                    $insertar = $pdo->prepare(
+                        'INSERT INTO mascotas
+                        (cliente_id, nombre, especie, raza, fecha_nacimiento, peso, sexo, notas)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+                    );
+
+                    $insertar->execute([
+                        $clienteId,
+                        $nombre,
+                        $especie,
+                        $raza !== '' ? $raza : null,
+                        $fecha !== '' ? $fecha : null,
+                        $peso !== '' ? $peso : null,
+                        $sexo,
+                        $notas !== '' ? $notas : null
+                    ]);
+
+                    go('/?page=mascotas&registrada=1');
+                }
+            } catch (Throwable $ex) {
+                error_log($ex->getMessage());
+                $errorMascotas = 'No fue posible registrar la mascota.';
+            }
+        }
+    }
+
+    if (isset($_GET['registrada'])) {
+        $mensajeMascotas = 'La mascota se registró correctamente.';
+    }
+
+    try {
+        $pdo = Database::connection();
+
+        $stmtClientes = $pdo->query(
+            'SELECT c.id, u.nombre
+             FROM clientes c
+             INNER JOIN usuarios u ON u.id = c.usuario_id
+             ORDER BY u.nombre'
+        );
+        $clientesDisponibles = $stmtClientes->fetchAll();
+
+        $stmt = $pdo->query(
+            'SELECT m.id, m.nombre, m.especie, m.raza,
+                    m.fecha_nacimiento, m.peso, m.sexo,
+                    u.nombre AS propietario, u.correo
+             FROM mascotas m
+             INNER JOIN clientes c ON c.id = m.cliente_id
+             INNER JOIN usuarios u ON u.id = c.usuario_id
+             ORDER BY m.nombre'
+        );
+        $mascotas = $stmt->fetchAll();
+
+    } catch (Throwable $ex) {
+        error_log($ex->getMessage());
+        $mascotas = [];
+        $clientesDisponibles = [];
+        $errorMascotas = 'No fue posible cargar la información de mascotas.';
+    }
+
+    echo pageStart('Mascotas');
+    echo '<header class="topbar">
+            <div class="brand">Veterinaria Huellitas</div>
+            <div><a class="logout" href="/?page=dashboard">Volver al panel</a></div>
+          </header>';
+
+    echo '<main class="container">
+            <section class="welcome">
+              <p class="eyebrow">ADMINISTRACIÓN</p>
+              <h1>Mascotas</h1>
+              <p>Consulta y registra los pacientes de la veterinaria.</p>
+            </section>';
+
+    if ($mensajeMascotas !== '') {
+        echo '<p class="alert">' . e($mensajeMascotas) . '</p>';
+    }
+
+    if ($errorMascotas !== '') {
+        echo '<p class="alert">' . e($errorMascotas) . '</p>';
+    }
+
+    echo '<section class="panel">
+            <h2>Registrar nueva mascota</h2>';
+
+    if (!$clientesDisponibles) {
+        echo '<p>Primero debes registrar un cliente para poder asignarle una mascota.</p>';
+    } else {
+        echo '<form method="post" action="/?page=mascotas">
+                <input type="hidden" name="action" value="crear_mascota">
+
+                <label for="cliente_id">Propietario</label>
+                <select id="cliente_id" name="cliente_id" required>
+                  <option value="">Selecciona un propietario</option>';
+
+        foreach ($clientesDisponibles as $cliente) {
+            echo '<option value="' . (int)$cliente['id'] . '">'
+                . e($cliente['nombre']) . '</option>';
+        }
+
+        echo '</select>
+
+                <label for="nombre">Nombre de la mascota</label>
+                <input id="nombre" name="nombre" type="text" maxlength="100" required>
+
+                <label for="especie">Especie</label>
+                <input id="especie" name="especie" type="text" maxlength="50" required>
+
+                <label for="raza">Raza</label>
+                <input id="raza" name="raza" type="text" maxlength="100">
+
+                <label for="fecha_nacimiento">Fecha de nacimiento</label>
+                <input id="fecha_nacimiento" name="fecha_nacimiento" type="date">
+
+                <label for="peso">Peso (kg)</label>
+                <input id="peso" name="peso" type="number" min="0" step="0.01">
+
+                <label for="sexo">Sexo</label>
+                <select id="sexo" name="sexo">
+                  <option value="No especificado">No especificado</option>
+                  <option value="Macho">Macho</option>
+                  <option value="Hembra">Hembra</option>
+                </select>
+
+                <label for="notas">Notas</label>
+                <textarea id="notas" name="notas" rows="3"></textarea>
+
+                <button type="submit">Registrar mascota</button>
+              </form>';
+    }
+
+    echo '</section>
+          <section class="panel">
+            <h2>Mascotas registradas</h2>';
+
+    if (!$mascotas) {
+        echo '<p>No hay mascotas registradas.</p>';
+    } else {
+        echo '<div style="overflow-x:auto"><table>
+                <thead>
+                  <tr>
+                    <th>Mascota</th>
+                    <th>Especie</th>
+                    <th>Raza</th>
+                    <th>Propietario</th>
+                    <th>Correo</th>
+                    <th>Fecha de nacimiento</th>
+                    <th>Peso</th>
+                    <th>Sexo</th>
+                  </tr>
+                </thead>
+                <tbody>';
+
+        foreach ($mascotas as $mascota) {
+            echo '<tr>
+                    <td>' . e((string)$mascota['nombre']) . '</td>
+                    <td>' . e((string)$mascota['especie']) . '</td>
+                    <td>' . e((string)($mascota['raza'] ?? '')) . '</td>
+                    <td>' . e((string)$mascota['propietario']) . '</td>
+                    <td>' . e((string)$mascota['correo']) . '</td>
+                    <td>' . e((string)($mascota['fecha_nacimiento'] ?? '')) . '</td>
+                    <td>' . e((string)($mascota['peso'] ?? '')) . '</td>
+                    <td>' . e((string)$mascota['sexo']) . '</td>
+                  </tr>';
+        }
+
+        echo '</tbody></table></div>';
+    }
+
+    echo '</section></main>', pageEnd();
+    exit;
+}
+
+
+if ($page === 'citas') {
+    requireRole(['administrador']);
+
+    $pdo = Database::connection();
+    $citaError = '';
+    $citaSuccess = '';
+
+
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' &&
+        ($_POST['action'] ?? '') === 'actualizar_estado') {
+
+        $citaId = filter_var($_POST['cita_id'] ?? '', FILTER_VALIDATE_INT);
+        $nuevoEstado = $_POST['nuevo_estado'] ?? '';
+
+        $estadosPermitidos = [
+            'Programada',
+            'Confirmada',
+            'Atendida',
+            'Cancelada'
+        ];
+
+        if (!$citaId || !in_array($nuevoEstado, $estadosPermitidos, true)) {
+            $citaError = 'Los datos para actualizar la cita no son válidos.';
+        } else {
+            try {
+                $q = $pdo->prepare(
+                    'UPDATE citas SET estado = ? WHERE id = ?'
+                );
+                $q->execute([$nuevoEstado, $citaId]);
+
+                go('/?page=citas&actualizada=1');
+            } catch (Throwable $ex) {
+                error_log($ex->getMessage());
+                $citaError = 'No fue posible actualizar el estado de la cita.';
+            }
+        }
+    }
+
+    if (isset($_GET['actualizada'])) {
+        $citaSuccess = 'El estado de la cita se actualizó correctamente.';
+    }
+
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' &&
+        ($_POST['action'] ?? '') === 'crear_cita') {
+
+        $mascotaId = filter_var($_POST['mascota_id'] ?? '', FILTER_VALIDATE_INT);
+        $veterinarioId = filter_var($_POST['veterinario_id'] ?? '', FILTER_VALIDATE_INT);
+        $servicioId = filter_var($_POST['servicio_id'] ?? '', FILTER_VALIDATE_INT);
+        $fechaInput = trim($_POST['fecha_hora'] ?? '');
+        $motivo = trim($_POST['motivo'] ?? '');
+
+        $fecha = DateTime::createFromFormat('Y-m-d\TH:i', $fechaInput);
+        $fechaErrores = DateTime::getLastErrors();
+
+        if (!$mascotaId || !$veterinarioId || !$servicioId) {
+            $citaError = 'Selecciona una mascota, un veterinario y un servicio.';
+        } elseif (
+            !$fecha ||
+            ($fechaErrores !== false &&
+            ($fechaErrores['warning_count'] > 0 || $fechaErrores['error_count'] > 0))
+        ) {
+            $citaError = 'Ingresa una fecha y hora válidas.';
+        } else {
+            try {
+                $q = $pdo->prepare('SELECT id FROM mascotas WHERE id = ?');
+                $q->execute([$mascotaId]);
+                $mascotaExiste = $q->fetchColumn();
+
+                $q = $pdo->prepare('SELECT id FROM veterinarios WHERE id = ? AND activo = 1');
+                $q->execute([$veterinarioId]);
+                $veterinarioExiste = $q->fetchColumn();
+
+                $q = $pdo->prepare('SELECT id FROM servicios WHERE id = ? AND activo = 1');
+                $q->execute([$servicioId]);
+                $servicioExiste = $q->fetchColumn();
+
+                if (!$mascotaExiste || !$veterinarioExiste || !$servicioExiste) {
+                    $citaError = 'Uno de los datos seleccionados no está disponible.';
+                } else {
+                    $q = $pdo->prepare(
+                        'INSERT INTO citas
+                        (mascota_id, veterinario_id, servicio_id, fecha_hora, estado, motivo)
+                        VALUES (?, ?, ?, ?, ?, ?)'
+                    );
+
+                    $q->execute([
+                        $mascotaId,
+                        $veterinarioId,
+                        $servicioId,
+                        $fecha->format('Y-m-d H:i:s'),
+                        'Programada',
+                        $motivo !== '' ? $motivo : null
+                    ]);
+
+                    go('/?page=citas&registrada=1');
+                }
+            } catch (Throwable $ex) {
+                error_log($ex->getMessage());
+                $citaError = 'No fue posible registrar la cita. Revisa los datos e intenta nuevamente.';
+            }
+        }
+    }
+
+    if (isset($_GET['registrada'])) {
+        $citaSuccess = 'La cita se registró correctamente.';
+    }
+
+    try {
+        $mascotas = $pdo->query(
+            'SELECT id, nombre, especie
+             FROM mascotas
+             ORDER BY nombre'
+        )->fetchAll();
+
+        $veterinarios = $pdo->query(
+            'SELECT v.id, u.nombre, v.especialidad
+             FROM veterinarios v
+             INNER JOIN usuarios u ON u.id = v.usuario_id
+             WHERE v.activo = 1
+             ORDER BY u.nombre'
+        )->fetchAll();
+
+        $servicios = $pdo->query(
+            'SELECT id, nombre, precio
+             FROM servicios
+             WHERE activo = 1
+             ORDER BY nombre'
+        )->fetchAll();
+
+        $citas = $pdo->query(
+            "SELECT c.id, c.fecha_hora, c.estado, c.motivo,
+                    m.nombre AS mascota,
+                    u.nombre AS veterinario,
+                    s.nombre AS servicio
+             FROM citas c
+             INNER JOIN mascotas m ON m.id = c.mascota_id
+             INNER JOIN veterinarios v ON v.id = c.veterinario_id
+             INNER JOIN usuarios u ON u.id = v.usuario_id
+             INNER JOIN servicios s ON s.id = c.servicio_id
+             ORDER BY c.fecha_hora DESC"
+        )->fetchAll();
+
+    } catch (Throwable $ex) {
+        error_log($ex->getMessage());
+        $citaError = 'No fue posible cargar la información de las citas.';
+        $mascotas = [];
+        $veterinarios = [];
+        $servicios = [];
+        $citas = [];
+    }
+
+    echo pageStart('Gestión de citas');
+    echo '<header class="topbar">
+            <div class="brand">🐾 Veterinaria Huellitas</div>
+            <div>'.e($_SESSION['user']['nombre']).'
+              <a class="logout" href="/?page=logout">Cerrar sesión</a>
+            </div>
+          </header>
+          <main class="container">
+            <section class="welcome">
+              <p class="eyebrow">GESTIÓN VETERINARIA</p>
+              <h1>Agenda de citas</h1>
+              <p>Registra y consulta las citas de las mascotas.</p>
+              <a href="/?page=dashboard">← Volver al panel principal</a>
+            </section>
+            <section class="panel">
+              <h2>Registrar nueva cita</h2>';
+
+    if ($citaError !== '') {
+        echo '<div class="alert">'.e($citaError).'</div>';
+    }
+
+    if ($citaSuccess !== '') {
+        echo '<p class="alert">'.e($citaSuccess).'</p>';
+    }
+
+    if (!$mascotas || !$veterinarios || !$servicios) {
+        echo '<p>Se necesitan mascotas, veterinarios y servicios activos para registrar una cita.</p>';
+    } else {
+        echo '<form method="post" action="/?page=citas">
+                <input type="hidden" name="action" value="crear_cita">
+
+                <label for="mascota_id">Mascota</label>
+                <select id="mascota_id" name="mascota_id" required>
+                  <option value="">Selecciona una mascota</option>';
+
+        foreach ($mascotas as $mascota) {
+            echo '<option value="'.(int)$mascota['id'].'">'.
+                 e($mascota['nombre'].' - '.$mascota['especie']).
+                 '</option>';
+        }
+
+        echo '</select>
+
+              <label for="veterinario_id">Veterinario</label>
+              <select id="veterinario_id" name="veterinario_id" required>
+                <option value="">Selecciona un veterinario</option>';
+
+        foreach ($veterinarios as $veterinario) {
+            echo '<option value="'.(int)$veterinario['id'].'">'.
+                 e($veterinario['nombre'].' - '.($veterinario['especialidad'] ?? 'General')).
+                 '</option>';
+        }
+
+        echo '</select>
+
+              <label for="servicio_id">Servicio</label>
+              <select id="servicio_id" name="servicio_id" required>
+                <option value="">Selecciona un servicio</option>';
+
+        foreach ($servicios as $servicio) {
+            echo '<option value="'.(int)$servicio['id'].'">'.
+                 e($servicio['nombre'].' - $'.number_format((float)$servicio['precio'], 2)).
+                 '</option>';
+        }
+
+        echo '</select>
+
+              <label for="fecha_hora">Fecha y hora</label>
+              <input type="datetime-local" id="fecha_hora"
+                     name="fecha_hora" required
+                     value="'.e(date('Y-m-d\TH:i', strtotime('+1 hour'))).'">
+
+              <label for="motivo">Motivo de la cita</label>
+              <textarea id="motivo" name="motivo"
+                        rows="3" placeholder="Describe brevemente el motivo"></textarea>
+
+              <button type="submit">Registrar cita</button>
+              </form>';
+    }
+
+    echo '</section>
+          <section class="panel">
+            <h2>Citas registradas</h2>';
+
+    if (!$citas) {
+        echo '<p>No hay citas registradas.</p>';
+    } else {
+        echo '<div style="overflow-x:auto">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Mascota</th>
+                      <th>Veterinario</th>
+                      <th>Servicio</th>
+                      <th>Fecha y hora</th>
+                      <th>Estado</th>
+                      <th>Motivo</th>
+                      <th>Actualizar estado</th>
+                    </tr>
+                  </thead>
+                  <tbody>';
+
+        foreach ($citas as $cita) {
+            echo '<tr>
+                    <td>'.e($cita['mascota']).'</td>
+                    <td>'.e($cita['veterinario']).'</td>
+                    <td>'.e($cita['servicio']).'</td>
+                    <td>'.e($cita['fecha_hora']).'</td>
+                    <td>'.e($cita['estado']).'</td>
+                    <td>'.e((string)($cita['motivo'] ?? '')).'</td>
+                    <td>
+                      <form method="post" action="/?page=citas">
+                        <input type="hidden" name="action" value="actualizar_estado">
+                        <input type="hidden" name="cita_id" value="'.(int)$cita['id'].'">
+                        <select name="nuevo_estado" required>
+  <option value="Programada" '.($cita['estado'] === 'Programada' ? 'selected' : '').'>Programada</option>
+  <option value="Confirmada" '.($cita['estado'] === 'Confirmada' ? 'selected' : '').'>Confirmada</option>
+  <option value="Atendida" '.($cita['estado'] === 'Atendida' ? 'selected' : '').'>Atendida</option>
+  <option value="Cancelada" '.($cita['estado'] === 'Cancelada' ? 'selected' : '').'>Cancelada</option>
+</select>
+                        <button type="submit">Guardar</button>
+                      </form>
+                    </td>
+                  </tr>';
+        }
+
+        echo '</tbody></table></div>';
+    }
+
+    echo '</section></main>', pageEnd();
+    exit;
+}
+
+
 if ($page === 'dashboard') {
     requireRole(['administrador','cliente','veterinario']);
     $user = $_SESSION['user'];
@@ -153,9 +656,17 @@ if ($page === 'dashboard') {
     };
     
 foreach ($items as [$name, $desc]) {
-    $url = ($name === 'Clientes' && $user['rol'] === 'administrador')
-        ? '/?page=clientes'
-        : '#';
+    $url = '#';
+
+if ($user['rol'] === 'administrador') {
+    if ($name === 'Clientes') {
+        $url = '/?page=clientes';
+    } elseif ($name === 'Mascotas') {
+        $url = '/?page=mascotas';
+    } elseif ($name === 'Citas') {
+        $url = '/?page=citas';
+    }
+}
 
     echo '<article class="module"><span class="paw">🐾</span><h3>';
 
