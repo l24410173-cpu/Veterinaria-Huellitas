@@ -392,41 +392,45 @@ if ($page === 'citas') {
             $citaError = 'Ingresa una fecha y hora válidas.';
         } else {
             try {
-                $q = $pdo->prepare('SELECT id FROM mascotas WHERE id = ?');
-                $q->execute([$mascotaId]);
-                $mascotaExiste = $q->fetchColumn();
+                $q = $pdo->prepare(
+                    'CALL sp_registrar_cita(?, ?, ?, ?, ?)'
+                );
 
-                $q = $pdo->prepare('SELECT id FROM veterinarios WHERE id = ? AND activo = 1');
-                $q->execute([$veterinarioId]);
-                $veterinarioExiste = $q->fetchColumn();
+                $q->execute([
+                    $mascotaId,
+                    $veterinarioId,
+                    $servicioId,
+                    $fecha->format('Y-m-d H:i:00'),
+                    $motivo !== '' ? $motivo : null
+                ]);
 
-                $q = $pdo->prepare('SELECT id FROM servicios WHERE id = ? AND activo = 1');
-                $q->execute([$servicioId]);
-                $servicioExiste = $q->fetchColumn();
+                $q->fetch(PDO::FETCH_ASSOC);
+                $q->closeCursor();
 
-                if (!$mascotaExiste || !$veterinarioExiste || !$servicioExiste) {
-                    $citaError = 'Uno de los datos seleccionados no está disponible.';
+                go('/?page=citas&registrada=1');
+            } catch (PDOException $ex) {
+                $mensajesPermitidos = [
+                    'La fecha de la cita debe ser futura',
+                    'El veterinario no existe o esta inactivo',
+                    'La mascota no existe',
+                    'El servicio no existe o no esta disponible',
+                    'Existe una cita que se empalma con el horario'
+                ];
+
+                $mensaje = $ex->errorInfo[2] ?? '';
+
+                if (
+                    ($ex->errorInfo[0] ?? '') === '45000'
+                    && in_array($mensaje, $mensajesPermitidos, true)
+                ) {
+                    $citaError = $mensaje;
                 } else {
-                    $q = $pdo->prepare(
-                        'INSERT INTO citas
-                        (mascota_id, veterinario_id, servicio_id, fecha_hora, estado, motivo)
-                        VALUES (?, ?, ?, ?, ?, ?)'
-                    );
-
-                    $q->execute([
-                        $mascotaId,
-                        $veterinarioId,
-                        $servicioId,
-                        $fecha->format('Y-m-d H:i:s'),
-                        'Programada',
-                        $motivo !== '' ? $motivo : null
-                    ]);
-
-                    go('/?page=citas&registrada=1');
+                    error_log($ex->getMessage());
+                    $citaError = 'No fue posible registrar la cita. Revisa los datos e intenta nuevamente.';
                 }
             } catch (Throwable $ex) {
                 error_log($ex->getMessage());
-                $citaError = 'No fue posible registrar la cita. Revisa los datos e intenta nuevamente.';
+                $citaError = 'Ocurrió un error al registrar la cita.';
             }
         }
     }
