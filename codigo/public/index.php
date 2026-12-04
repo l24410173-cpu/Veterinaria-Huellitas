@@ -613,6 +613,8 @@ if ($page === 'citas') {
 }
 
 
+require __DIR__ . '/../modulos.php';
+
 if ($page === 'dashboard') {
     requireRole(['administrador','cliente','veterinario']);
     $user = $_SESSION['user'];
@@ -657,6 +659,18 @@ if ($page === 'dashboard') {
     
 foreach ($items as [$name, $desc]) {
     $url = '#';
+    if ($user['rol'] === 'administrador') {
+        $url = match ($name) {
+            'Veterinarios' => '/?page=veterinarios',
+            'Atención clínica' => '/?page=clinica',
+            'Catálogos' => '/?page=catalogos',
+            'Pagos' => '/?page=pagos',
+            'Reportes' => '/?page=reportes',
+            default => '#',
+        };
+    } elseif ($user['rol'] === 'veterinario' && in_array($name, ['Consultas','Diagnósticos','Recetas'], true)) {
+        $url = '/?page=clinica';
+    }
 
 if ($user['rol'] === 'administrador') {
     if ($name === 'Clientes') {
