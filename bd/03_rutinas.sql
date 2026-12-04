@@ -14,32 +14,78 @@ CREATE PROCEDURE sp_registrar_cita(
     IN p_motivo TEXT
 )
 BEGIN
-    IF NOT EXISTS (
-        SELECT 1 FROM mascotas WHERE id = p_mascota_id
-    ) THEN
+    DECLARE v_activo TINYINT DEFAULT NULL;
+    DECLARE v_mascota INT UNSIGNED DEFAULT NULL;
+    DECLARE v_duracion INT DEFAULT NULL;
+    DECLARE v_cita_id INT UNSIGNED;
+    DECLARE v_conflictos INT DEFAULT 0;
+
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        RESIGNAL;
+    END;
+
+    START TRANSACTION;
+
+    IF p_fecha_hora IS NULL
+       OR p_fecha_hora <= NOW() THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT =
+            'La fecha de la cita debe ser futura';
+    END IF;
+
+    SELECT activo INTO v_activo
+    FROM veterinarios
+    WHERE id = p_veterinario_id
+    FOR UPDATE;
+
+    IF v_activo IS NULL OR v_activo = 0 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT =
+            'El veterinario no existe o esta inactivo';
+    END IF;
+
+    SELECT id INTO v_mascota
+    FROM mascotas
+    WHERE id = p_mascota_id
+    FOR UPDATE;
+
+    IF v_mascota IS NULL THEN
         SIGNAL SQLSTATE '45000'
         SET MESSAGE_TEXT = 'La mascota no existe';
     END IF;
 
-    IF NOT EXISTS (
-        SELECT 1 FROM veterinarios
-        WHERE id = p_veterinario_id AND activo = 1
-    ) THEN
+    SELECT duracion_minutos INTO v_duracion
+    FROM servicios
+    WHERE id = p_servicio_id AND activo = 1
+    FOR SHARE;
+
+    IF v_duracion IS NULL OR v_duracion <= 0 THEN
         SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'El veterinario no existe o esta inactivo';
+        SET MESSAGE_TEXT =
+            'El servicio no existe o no esta disponible';
     END IF;
 
-    IF NOT EXISTS (
-        SELECT 1 FROM servicios
-        WHERE id = p_servicio_id AND activo = 1
-    ) THEN
-        SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'El servicio no existe o esta inactivo';
-    END IF;
+    SELECT COUNT(*) INTO v_conflictos
+    FROM citas c
+    INNER JOIN servicios s
+        ON s.id = c.servicio_id
+    WHERE (
+        c.veterinario_id = p_veterinario_id
+        OR c.mascota_id = p_mascota_id
+    )
+    AND c.estado NOT IN ('Cancelada', 'No asistió')
+    AND c.fecha_hora <
+        TIMESTAMPADD(MINUTE, v_duracion, p_fecha_hora)
+    AND TIMESTAMPADD(
+        MINUTE, s.duracion_minutos, c.fecha_hora
+    ) > p_fecha_hora;
 
-    IF p_fecha_hora IS NULL OR p_fecha_hora <= NOW() THEN
+    IF v_conflictos > 0 THEN
         SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'La fecha de la cita debe ser futura';
+        SET MESSAGE_TEXT =
+            'Existe una cita que se empalma con el horario';
     END IF;
 
     INSERT INTO citas (
@@ -59,7 +105,11 @@ BEGIN
         p_motivo
     );
 
-    SELECT LAST_INSERT_ID() AS cita_registrada;
+    SET v_cita_id = LAST_INSERT_ID();
+
+    COMMIT;
+
+    SELECT v_cita_id AS cita_registrada;
 END//
 
 CREATE PROCEDURE sp_historial_mascota(
