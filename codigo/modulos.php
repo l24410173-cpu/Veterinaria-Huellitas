@@ -38,7 +38,12 @@ try {
     if($_SERVER['REQUEST_METHOD']==='POST'){
         if(!is_string($_POST['csrf']??null) || !hash_equals($_SESSION['huellitas_csrf'],$_POST['csrf'])) throw new DomainException('La sesión del formulario expiró. Intenta nuevamente.');
         $action=hstr('action',50);
-        $db->beginTransaction();
+        $transaccionEnMySQL =
+    $page === 'clinica' && $action === 'consulta';
+
+if (!$transaccionEnMySQL) {
+    $db->beginTransaction();
+}
         switch($page){
         case 'veterinarios':
             if($action==='vet_save'){
@@ -64,10 +69,19 @@ try {
             break;
         case 'clinica':
             if($action==='consulta'){
-                $cid=hid('cita_id'); $c=happointment($db,$cid,$vet); if(!in_array($c['estado'],['Confirmada','En atención','Atendida','Programada'],true)) throw new DomainException('No se puede atender una cita cancelada o sin asistencia.');
-                $s=hstr('sintomas',65535,false); $o=hstr('observaciones',65535,false); $t=hstr('tratamiento',65535,false); if($s==='' && $o==='' && $t==='') throw new DomainException('Registra al menos un dato clínico.');
-                hrun($db,'INSERT INTO consultas(cita_id,sintomas,observaciones,tratamiento) VALUES(?,?,?,?)',[$cid,$s,$o,$t]); hrun($db,"UPDATE citas SET estado='Atendida' WHERE id=?",[$cid]);
-            } elseif($action==='diagnostico'){
+    $cid = hid('cita_id');
+
+    $s = hstr('sintomas', 65535, false);
+    $o = hstr('observaciones', 65535, false);
+    $t = hstr('tratamiento', 65535, false);
+
+    $q = $db->prepare(
+        'CALL sp_registrar_consulta(?, ?, ?, ?, ?)'
+    );
+
+    $q->execute([$cid, $vet, $s, $o, $t]);
+    $q->fetchColumn();
+    $q->closeCursor();} elseif($action==='diagnostico'){
                 $co=hid('consulta_id'); hconsult($db,$co,$vet); $diag=hid('diagnostico_id'); hone($db,'SELECT id FROM diagnosticos WHERE id=?',[$diag]); hrun($db,'INSERT INTO consulta_diagnostico(consulta_id,diagnostico_id,notas) VALUES(?,?,?)',[$co,$diag,hstr('notas',65535,false)]);
             } elseif($action==='receta'){
                 $co=hid('consulta_id'); hconsult($db,$co,$vet); $med=hid('medicamento_id'); hone($db,'SELECT id FROM medicamentos WHERE id=? AND activo=1',[$med]); $dosis=hstr('dosis',100); $frecuencia=hstr('frecuencia',100); $duracion=hstr('duracion',100); $cantidad=hid('cantidad'); if($cantidad>4294967295) throw new DomainException('Cantidad fuera de rango.');
@@ -85,9 +99,50 @@ try {
             break;
         default: throw new DomainException('Acción inválida.');
         }
-        $db->commit(); go('/?page='.$page.'&guardado=1');
+        if (!$transaccionEnMySQL) {
+    $db->commit();
+}
+
+go('/?page='.$page.'&guardado=1');
     }
-} catch(Throwable $ex){ if($db instanceof PDO && $db->inTransaction()) $db->rollBack(); error_log($ex->getMessage()); $err=$ex instanceof DomainException?$ex->getMessage():($ex instanceof PDOException && $ex->getCode()==='23000'?'Registro duplicado o relacionado con otro registro. Revisa los datos.':'No se pudo completar la operación. Revisa los datos o la conexión.'); }
+} catch (Throwable $ex) {
+    if ($db instanceof PDO && $db->inTransaction()) {
+        $db->rollBack();
+    }
+
+    $mensajesPermitidos = [
+        'La cita no existe',
+        'La cita no pertenece al veterinario',
+        'La cita no puede ser atendida',
+        'La cita ya tiene una consulta registrada',
+        'Registra al menos un dato clinico'
+    ];
+
+    if ($ex instanceof DomainException) {
+        $err = $ex->getMessage();
+
+    } elseif (
+        $ex instanceof PDOException
+        && ($ex->errorInfo[0] ?? '') === '45000'
+        && in_array(
+            $ex->errorInfo[2] ?? '',
+            $mensajesPermitidos,
+            true
+        )
+    ) {
+        $err = $ex->errorInfo[2];
+
+    } elseif (
+        $ex instanceof PDOException
+        && $ex->getCode() === '23000'
+    ) {
+        $err = 'Registro duplicado o relacionado con otro registro. Revisa los datos.';
+
+    } else {
+        error_log($ex->getMessage());
+        $err = 'No se pudo completar la operación. Revisa los datos o la conexión.';
+    }
+}
 
 echo pageStart($titles[$page]);
 echo '<header class="topbar"><div class="brand">🐾 Veterinaria Huellitas</div><div>'.hx($_SESSION['user']['nombre']).' <a class="logout" href="/?page=logout">Cerrar sesión</a></div></header><main class="container"><section class="welcome"><p class="eyebrow">GESTIÓN VETERINARIA</p><h1>'.hx($titles[$page]).'</h1><a href="/?page=dashboard">← Volver al panel principal</a></section>';

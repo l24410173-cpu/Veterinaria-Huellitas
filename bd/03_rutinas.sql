@@ -174,3 +174,92 @@ BEGIN
 END//
 
 DELIMITER ;
+
+DROP PROCEDURE IF EXISTS sp_registrar_consulta;
+
+DELIMITER //
+
+CREATE PROCEDURE sp_registrar_consulta(
+    IN p_cita_id INT UNSIGNED,
+    IN p_veterinario_id INT UNSIGNED,
+    IN p_sintomas TEXT,
+    IN p_observaciones TEXT,
+    IN p_tratamiento TEXT
+)
+BEGIN
+    DECLARE v_estado VARCHAR(30) DEFAULT NULL;
+    DECLARE v_veterinario INT UNSIGNED;
+    DECLARE v_consulta_id INT UNSIGNED;
+
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        RESIGNAL;
+    END;
+
+    START TRANSACTION;
+
+    SELECT estado, veterinario_id
+    INTO v_estado, v_veterinario
+    FROM citas
+    WHERE id = p_cita_id
+    FOR UPDATE;
+
+    IF v_estado IS NULL THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'La cita no existe';
+    END IF;
+
+    IF p_veterinario_id IS NULL OR (
+        p_veterinario_id <> 0
+        AND p_veterinario_id <> v_veterinario
+    ) THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'La cita no pertenece al veterinario';
+    END IF;
+
+    IF v_estado IN ('Cancelada', 'No asistió') THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'La cita no puede ser atendida';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1 FROM consultas
+        WHERE cita_id = p_cita_id
+    ) THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'La cita ya tiene una consulta registrada';
+    END IF;
+
+    IF TRIM(COALESCE(p_sintomas, '')) = ''
+       AND TRIM(COALESCE(p_observaciones, '')) = ''
+       AND TRIM(COALESCE(p_tratamiento, '')) = '' THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Registra al menos un dato clinico';
+    END IF;
+
+    INSERT INTO consultas (
+        cita_id,
+        sintomas,
+        observaciones,
+        tratamiento
+    )
+    VALUES (
+        p_cita_id,
+        p_sintomas,
+        p_observaciones,
+        p_tratamiento
+    );
+
+    SET v_consulta_id = LAST_INSERT_ID();
+
+    UPDATE citas
+    SET estado = 'Atendida'
+    WHERE id = p_cita_id;
+
+    COMMIT;
+
+    SELECT v_consulta_id AS consulta_registrada;
+END//
+
+DELIMITER ;
