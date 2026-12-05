@@ -123,3 +123,13 @@ CREATE TABLE pagos (
  INDEX idx_pagos_estado_fecha (estado, fecha_pago)
 ) ENGINE=InnoDB;
 
+CREATE TABLE IF NOT EXISTS bitacora_pagos (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    pago_id INT UNSIGNED NOT NULL,
+    accion VARCHAR(20) NOT NULL,
+    estado_anterior VARCHAR(30) DEFAULT NULL,
+    estado_nuevo VARCHAR(30) DEFAULT NULL,
+    monto DECIMAL(10,2) NOT NULL,
+    usuario_bd VARCHAR(100) NOT NULL,
+    fecha_registro DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;

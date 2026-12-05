@@ -111,12 +111,19 @@ go('/?page='.$page.'&guardado=1');
     }
 
     $mensajesPermitidos = [
-        'La cita no existe',
-        'La cita no pertenece al veterinario',
-        'La cita no puede ser atendida',
-        'La cita ya tiene una consulta registrada',
-        'Registra al menos un dato clinico'
-    ];
+    'La cita no existe',
+    'La cita no pertenece al veterinario',
+    'La cita no puede ser atendida',
+    'La cita ya tiene una consulta registrada',
+    'Registra al menos un dato clinico',
+    'El monto del pago debe ser mayor a cero',
+    'Estado inicial del pago no permitido',
+    'Un pago marcado como Pagado debe tener fecha de pago',
+    'Un pago pendiente no debe tener fecha de pago',
+    'Cambio de estado del pago no permitido',
+    'El pago debe conservar su fecha de pago',
+    'El pago no debe tener fecha de pago'
+];
 
     if ($ex instanceof DomainException) {
         $err = $ex->getMessage();
