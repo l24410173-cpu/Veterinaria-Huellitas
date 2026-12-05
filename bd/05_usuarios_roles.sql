@@ -1,19 +1,32 @@
-﻿USE veterinaria_huellitas;
+USE veterinaria_huellitas;
 
--- Rol para consultar la informacion de la veterinaria
-CREATE ROLE IF NOT EXISTS 'rol_huellitas_lectura'@'%';
+-- Recrear exclusivamente las cuentas y roles de este proyecto.
+DROP USER IF EXISTS 'huellitas_app'@'127.0.0.1';
+DROP USER IF EXISTS 'huellitas_app'@'localhost';
+DROP ROLE IF EXISTS 'rol_huellitas_lectura'@'%', 'rol_huellitas_operacion'@'%', 'rol_huellitas_app'@'%';
 
--- Rol para realizar operaciones sobre los registros
-CREATE ROLE IF NOT EXISTS 'rol_huellitas_operacion'@'%';
+CREATE ROLE 'rol_huellitas_app'@'%';
 
--- Permisos de lectura sobre las tablas y vistas
-GRANT SELECT ON veterinaria_huellitas.*
-TO 'rol_huellitas_lectura'@'%';
+-- Permisos necesarios para los modulos actualmente implementados.
+GRANT SELECT, INSERT, UPDATE ON veterinaria_huellitas.usuarios TO 'rol_huellitas_app'@'%';
+GRANT SELECT ON veterinaria_huellitas.clientes TO 'rol_huellitas_app'@'%';
+GRANT SELECT, INSERT, UPDATE ON veterinaria_huellitas.veterinarios TO 'rol_huellitas_app'@'%';
+GRANT SELECT, INSERT ON veterinaria_huellitas.mascotas TO 'rol_huellitas_app'@'%';
+GRANT SELECT, INSERT, UPDATE ON veterinaria_huellitas.servicios TO 'rol_huellitas_app'@'%';
+GRANT SELECT, UPDATE ON veterinaria_huellitas.citas TO 'rol_huellitas_app'@'%';
+GRANT SELECT ON veterinaria_huellitas.consultas TO 'rol_huellitas_app'@'%';
+GRANT SELECT, INSERT, UPDATE ON veterinaria_huellitas.diagnosticos TO 'rol_huellitas_app'@'%';
+GRANT SELECT, INSERT ON veterinaria_huellitas.consulta_diagnostico TO 'rol_huellitas_app'@'%';
+GRANT SELECT, INSERT, UPDATE ON veterinaria_huellitas.medicamentos TO 'rol_huellitas_app'@'%';
+GRANT SELECT, INSERT ON veterinaria_huellitas.recetas TO 'rol_huellitas_app'@'%';
+GRANT SELECT, INSERT ON veterinaria_huellitas.detalle_receta TO 'rol_huellitas_app'@'%';
+GRANT SELECT, INSERT, UPDATE ON veterinaria_huellitas.pagos TO 'rol_huellitas_app'@'%';
 
--- Permisos para insertar, modificar y eliminar registros
-GRANT INSERT, UPDATE, DELETE ON veterinaria_huellitas.*
-TO 'rol_huellitas_operacion'@'%';
+-- Las rutinas se ejecutan con los permisos de su definidor.
+GRANT EXECUTE ON PROCEDURE veterinaria_huellitas.sp_registrar_cita TO 'rol_huellitas_app'@'%';
+GRANT EXECUTE ON PROCEDURE veterinaria_huellitas.sp_registrar_consulta TO 'rol_huellitas_app'@'%';
 
--- Permiso para ejecutar procedimientos y funciones almacenadas
-GRANT EXECUTE ON veterinaria_huellitas.*
-TO 'rol_huellitas_operacion'@'%';
+-- La contrasena se genera durante la instalacion: no se almacena en Git.
+CREATE USER 'huellitas_app'@'127.0.0.1' IDENTIFIED BY RANDOM PASSWORD;
+GRANT 'rol_huellitas_app'@'%' TO 'huellitas_app'@'127.0.0.1';
+SET DEFAULT ROLE 'rol_huellitas_app'@'%' TO 'huellitas_app'@'127.0.0.1';

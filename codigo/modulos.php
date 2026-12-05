@@ -25,7 +25,7 @@ function hedit(string $page,int $id,string $key='editar'): void { echo '<a href=
 function hget(string $key): int { return max(0,(int)($_GET[$key]??0)); }
 function hvetScope(PDO $db): int { if($_SESSION['user']['rol']==='administrador') return 0; $r=hone($db,'SELECT id FROM veterinarios WHERE usuario_id=? AND activo=1',[(int)$_SESSION['user']['id']]); return (int)$r['id']; }
 function happointment(PDO $db,int $id,int $vet): array { return hone($db,'SELECT id,estado,veterinario_id FROM citas WHERE id=?'.($vet?' AND veterinario_id=?':'' ).' FOR UPDATE',$vet?[$id,$vet]:[$id]); }
-function hconsult(PDO $db,int $id,int $vet): array { return hone($db,'SELECT co.id,c.estado FROM consultas co JOIN citas c ON c.id=co.cita_id WHERE co.id=?'.($vet?' AND c.veterinario_id=?':'').' FOR UPDATE',$vet?[$id,$vet]:[$id]); }
+function hconsult(PDO $db,int $id,int $vet): array { return hone($db,'SELECT co.id,c.estado FROM consultas co JOIN citas c ON c.id=co.cita_id WHERE co.id=?'.($vet?' AND c.veterinario_id=?':'').' FOR SHARE',$vet?[$id,$vet]:[$id]); }
 
 $_SESSION['huellitas_csrf'] ??= bin2hex(random_bytes(32));
 $titles=['veterinarios'=>'Veterinarios','clinica'=>'Atención clínica','catalogos'=>'Catálogos','pagos'=>'Pagos','reportes'=>'Reportes'];
