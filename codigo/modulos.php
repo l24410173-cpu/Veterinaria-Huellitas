@@ -188,9 +188,67 @@ if($page==='veterinarios'){
     if(!hdate($from)||!hdate($to)||$from>$to) throw new DomainException('Selecciona un rango de fechas válido.'); $end=(new DateTimeImmutable($to))->modify('+1 day')->format('Y-m-d'); $args=[$from,$end];
     $c=hone($db,"SELECT COUNT(*) citas, COALESCE(SUM(estado='Atendida'),0) atendidas, COUNT(DISTINCT CASE WHEN estado='Atendida' THEN mascota_id END) mascotas FROM citas WHERE fecha_hora>=? AND fecha_hora<?",$args); $co=hone($db,'SELECT COUNT(*) consultas FROM consultas WHERE fecha_consulta>=? AND fecha_consulta<?',$args); $p=hone($db,"SELECT COUNT(*) pagos,COALESCE(SUM(monto),0) ingresos FROM pagos WHERE estado='Pagado' AND fecha_pago>=? AND fecha_pago<?",$args);
     echo '<section class="stats">'; foreach(['Citas'=>$c['citas'],'Citas atendidas'=>$c['atendidas'],'Mascotas atendidas (únicas)'=>$c['mascotas'],'Consultas'=>$co['consultas'],'Pagos recibidos'=>$p['pagos'],'Ingresos MXN'=>'$'.number_format((float)$p['ingresos'],2)] as $label=>$n) echo '<article class="stat"><span>'.hx($label).'</span><strong>'.hx($n).'</strong></article>'; echo '</section>';
-    hpanel('Detalle de citas'); htable(['fecha_hora'=>'Fecha','mascota'=>'Mascota','veterinario'=>'Veterinario','servicio'=>'Servicio','estado'=>'Estado'],hrows($db,'SELECT c.fecha_hora,m.nombre mascota,u.nombre veterinario,s.nombre servicio,c.estado FROM citas c JOIN mascotas m ON m.id=c.mascota_id JOIN veterinarios v ON v.id=c.veterinario_id JOIN usuarios u ON u.id=v.usuario_id JOIN servicios s ON s.id=c.servicio_id WHERE c.fecha_hora>=? AND c.fecha_hora<? ORDER BY c.fecha_hora',$args)); echo '</section>';
-    hpanel('Detalle de consultas'); htable(['fecha_consulta'=>'Fecha','mascota'=>'Mascota','veterinario'=>'Veterinario','observaciones'=>'Observaciones'],hrows($db,'SELECT co.fecha_consulta,m.nombre mascota,u.nombre veterinario,co.observaciones FROM consultas co JOIN citas c ON c.id=co.cita_id JOIN mascotas m ON m.id=c.mascota_id JOIN veterinarios v ON v.id=c.veterinario_id JOIN usuarios u ON u.id=v.usuario_id WHERE co.fecha_consulta>=? AND co.fecha_consulta<? ORDER BY co.fecha_consulta',$args)); echo '</section>';
-    hpanel('Detalle de ingresos (solo pagos en estado Pagado)'); htable(['fecha_pago'=>'Fecha','mascota'=>'Mascota','monto'=>'Monto (MXN)','metodo_pago'=>'Método','referencia'=>'Referencia'],hrows($db,"SELECT p.fecha_pago,m.nombre mascota,p.monto,p.metodo_pago,p.referencia FROM pagos p JOIN citas c ON c.id=p.cita_id JOIN mascotas m ON m.id=c.mascota_id WHERE p.estado='Pagado' AND p.fecha_pago>=? AND p.fecha_pago<? ORDER BY p.fecha_pago",$args)); echo '<p class="muted">El periodo se aplica a la fecha de cada evento. Los pagos reembolsados se excluyen del total.</p></section>';
+    hpanel('Detalle de citas');
+htable(
+    [
+        'fecha_hora'=>'Fecha',
+        'mascota'=>'Mascota',
+        'veterinario'=>'Veterinario',
+        'servicio'=>'Servicio',
+        'estado'=>'Estado'
+    ],
+    hrows(
+        $db,
+        'SELECT fecha_hora, mascota, veterinario,
+                servicio, estado
+         FROM v_citas_detalle
+         WHERE fecha_hora >= ? AND fecha_hora < ?
+         ORDER BY fecha_hora',
+        $args
+    )
+);
+echo '</section>';
+    hpanel('Detalle de consultas');
+htable(
+    [
+        'fecha_consulta'=>'Fecha',
+        'mascota'=>'Mascota',
+        'veterinario'=>'Veterinario',
+        'observaciones'=>'Observaciones',
+        'diagnosticos'=>'Diagnósticos'
+    ],
+    hrows(
+        $db,
+        'SELECT fecha_consulta, mascota, veterinario,
+                observaciones, diagnosticos
+         FROM v_consultas_detalle
+         WHERE fecha_consulta >= ? AND fecha_consulta < ?
+         ORDER BY fecha_consulta',
+        $args
+    )
+);
+echo '</section>';
+    hpanel('Detalle de ingresos (solo pagos en estado Pagado)');
+htable(
+    [
+        'fecha_pago'=>'Fecha',
+        'mascota'=>'Mascota',
+        'monto'=>'Monto (MXN)',
+        'metodo_pago'=>'Método',
+        'referencia'=>'Referencia'
+    ],
+    hrows(
+        $db,
+        "SELECT fecha_pago, mascota, monto,
+                metodo_pago, referencia
+         FROM v_pagos_detalle
+         WHERE estado_pago = 'Pagado'
+         AND fecha_pago >= ? AND fecha_pago < ?
+         ORDER BY fecha_pago",
+        $args
+    )
+);
+echo '<p class="muted">Los pagos reembolsados se excluyen del total.</p></section>';
 }
 } catch(Throwable $ex){error_log($ex->getMessage()); echo '<p class="alert">'.hx($ex instanceof DomainException?$ex->getMessage():'No se pudo cargar la información. Revisa los datos e intenta nuevamente.').'</p>';}
 echo '</main>',pageEnd(); exit;
