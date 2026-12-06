@@ -624,6 +624,7 @@ if ($page === 'dashboard') {
     $user = $_SESSION['user'];
     $dbError = '';
     $counts = [];
+    $totalPagado = null;
     try {
         $pdo = Database::connection();
         if ($user['rol'] === 'administrador') {
@@ -637,7 +638,12 @@ if ($page === 'dashboard') {
                 $q = $pdo->prepare('SELECT COUNT(*) FROM mascotas WHERE cliente_id = ?'); $q->execute([$clientId]); $counts['mascotas'] = (int)$q->fetchColumn();
                 $q = $pdo->prepare('SELECT COUNT(*) FROM citas c JOIN mascotas m ON m.id=c.mascota_id WHERE m.cliente_id = ?'); $q->execute([$clientId]); $counts['citas'] = (int)$q->fetchColumn();
                 $q = $pdo->prepare('SELECT COUNT(*) FROM pagos p JOIN citas c ON c.id=p.cita_id JOIN mascotas m ON m.id=c.mascota_id WHERE m.cliente_id = ?'); $q->execute([$clientId]); $counts['pagos'] = (int)$q->fetchColumn();
-            }
+            }$q = $pdo->prepare(
+    'SELECT fn_total_pagado_cliente(?)'
+);
+$q->execute([$clientId]);
+$totalPagado = $q->fetchColumn();
+$q->closeCursor();
         } else {
             $q = $pdo->prepare('SELECT id FROM veterinarios WHERE usuario_id = ?');
             $q->execute([$user['id']]); $vetId = $q->fetchColumn();
@@ -653,6 +659,13 @@ if ($page === 'dashboard') {
     if ($dbError) echo '<p class="alert">'.e($dbError).'</p>';
     echo '<section class="stats">';
     foreach ($counts as $label=>$number) echo '<article class="stat"><span>'.e(ucfirst($label)).'</span><strong>'.(int)$number.'</strong></article>';
+    if ($totalPagado !== null) {
+    echo '<article class="stat">
+        <span>Total pagado (MXN)</span>
+        <strong>$' .
+        number_format((float)$totalPagado, 2) .
+        '</strong></article>';
+}
     if (!$counts && !$dbError) echo '<p>Tu perfil está activo. No hay indicadores disponibles para esta cuenta.</p>';
     echo '</section><section class="panel"><h2>'.($user['rol']==='administrador'?'Accesos administrativos':($user['rol']==='cliente'?'Tus servicios':'Área veterinaria')).'</h2><div class="cards">';
     $items = match ($user['rol']) {

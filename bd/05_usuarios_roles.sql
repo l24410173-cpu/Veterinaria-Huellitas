@@ -40,3 +40,6 @@ TO 'rol_huellitas_app'@'%';
 
 GRANT SELECT ON veterinaria_huellitas.v_pagos_detalle
 TO 'rol_huellitas_app'@'%';
+
+GRANT EXECUTE ON FUNCTION veterinaria_huellitas.fn_total_pagado_cliente
+TO 'rol_huellitas_app'@'%';
