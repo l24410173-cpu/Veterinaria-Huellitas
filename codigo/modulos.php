@@ -139,11 +139,26 @@ go('/?page='.$page.'&guardado=1');
     ) {
         $err = $ex->errorInfo[2];
 
+        } elseif (
+        $ex instanceof PDOException
+        && ($ex->errorInfo[0] ?? '') === '23000'
+        && (int)($ex->errorInfo[1] ?? 0) === 1062
+    ) {
+        $detalle = $ex->errorInfo[2] ?? '';
+
+        if (str_contains($detalle, 'correo')) {
+            $err = 'Ese correo electrónico ya está registrado.';
+        } elseif (str_contains($detalle, 'cedula_profesional')) {
+            $err = 'Esa cédula profesional ya está registrada.';
+        } else {
+            $err = 'Ya existe un registro con alguno de los datos proporcionados.';
+        }
+
     } elseif (
         $ex instanceof PDOException
-        && $ex->getCode() === '23000'
+        && ($ex->errorInfo[0] ?? '') === '23000'
     ) {
-        $err = 'Registro duplicado o relacionado con otro registro. Revisa los datos.';
+        $err = 'No se puede completar la operación porque existe una relación con otros registros.';
 
     } else {
         error_log($ex->getMessage());
