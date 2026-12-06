@@ -617,6 +617,7 @@ if ($page === 'citas') {
 }
 
 
+require __DIR__ . '/../cliente.php';
 require __DIR__ . '/../modulos.php';
 
 if ($page === 'dashboard') {
@@ -638,12 +639,11 @@ if ($page === 'dashboard') {
                 $q = $pdo->prepare('SELECT COUNT(*) FROM mascotas WHERE cliente_id = ?'); $q->execute([$clientId]); $counts['mascotas'] = (int)$q->fetchColumn();
                 $q = $pdo->prepare('SELECT COUNT(*) FROM citas c JOIN mascotas m ON m.id=c.mascota_id WHERE m.cliente_id = ?'); $q->execute([$clientId]); $counts['citas'] = (int)$q->fetchColumn();
                 $q = $pdo->prepare('SELECT COUNT(*) FROM pagos p JOIN citas c ON c.id=p.cita_id JOIN mascotas m ON m.id=c.mascota_id WHERE m.cliente_id = ?'); $q->execute([$clientId]); $counts['pagos'] = (int)$q->fetchColumn();
-            }$q = $pdo->prepare(
-    'SELECT fn_total_pagado_cliente(?)'
-);
-$q->execute([$clientId]);
-$totalPagado = $q->fetchColumn();
-$q->closeCursor();
+                $q = $pdo->prepare('SELECT fn_total_pagado_cliente(?)');
+                $q->execute([$clientId]);
+                $totalPagado = $q->fetchColumn();
+                $q->closeCursor();
+            }
         } else {
             $q = $pdo->prepare('SELECT id FROM veterinarios WHERE usuario_id = ?');
             $q->execute([$user['id']]); $vetId = $q->fetchColumn();
@@ -683,6 +683,14 @@ foreach ($items as [$name, $desc]) {
             'Catálogos' => '/?page=catalogos',
             'Pagos' => '/?page=pagos',
             'Reportes' => '/?page=reportes',
+            default => '#',
+        };
+    } elseif ($user['rol'] === 'cliente') {
+        $url = match ($name) {
+            'Mis mascotas' => '/?page=mis_mascotas',
+            'Mis citas' => '/?page=mis_citas',
+            'Historial médico' => '/?page=mi_historial',
+            'Mis pagos' => '/?page=mis_pagos',
             default => '#',
         };
     } elseif ($user['rol'] === 'veterinario' && in_array($name, ['Consultas','Diagnósticos','Recetas'], true)) {

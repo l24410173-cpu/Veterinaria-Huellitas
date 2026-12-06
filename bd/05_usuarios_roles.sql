@@ -43,3 +43,6 @@ TO 'rol_huellitas_app'@'%';
 
 GRANT EXECUTE ON FUNCTION veterinaria_huellitas.fn_total_pagado_cliente
 TO 'rol_huellitas_app'@'%';
+
+GRANT EXECUTE ON PROCEDURE veterinaria_huellitas.sp_historial_mascota
+TO 'rol_huellitas_app'@'%';
