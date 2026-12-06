@@ -49,6 +49,21 @@ if (!$transaccionEnMySQL) {
             if($action==='vet_save'){
                 $id=(int)($_POST['id']??0); $nombre=hstr('nombre',120); $correo=hstr('correo',190); $cedula=hstr('cedula',60); $especialidad=hstr('especialidad',120,false); $telefono=hstr('telefono',25,false); $pass=hstr('password',72,false);
                 if(!filter_var($correo,FILTER_VALIDATE_EMAIL)) throw new DomainException('Correo inválido.');
+                if(trim($nombre)==='') {
+    throw new DomainException('El nombre del veterinario es obligatorio.');
+}
+
+if(trim($cedula)==='') {
+    throw new DomainException('La cédula profesional es obligatoria.');
+}
+
+if($telefono!=='' && !preg_match('/^\+?[0-9\s-]{10,20}$/',$telefono)) {
+    throw new DomainException('El teléfono debe tener un formato válido.');
+}
+
+if($telefono!=='' && strlen(preg_replace('/\D/','',$telefono))<10) {
+    throw new DomainException('El teléfono debe contener al menos 10 dígitos.');
+}
                 if(($id===0 || $pass!=='') && (strlen($pass)<8 || strlen($pass)>72)) throw new DomainException('La contraseña debe tener entre 8 y 72 bytes.');
                 if($id){ $r=hone($db,'SELECT usuario_id FROM veterinarios WHERE id=? FOR UPDATE',[$id]); $uid=$r['usuario_id']; hrun($db,'UPDATE usuarios SET nombre=?,correo=? WHERE id=? AND rol=\'veterinario\'',[$nombre,$correo,$uid]); if($pass!=='') hrun($db,'UPDATE usuarios SET password_hash=? WHERE id=?',[password_hash($pass,PASSWORD_DEFAULT),$uid]); hrun($db,'UPDATE veterinarios SET cedula_profesional=?,especialidad=?,telefono=? WHERE id=?',[$cedula,$especialidad,$telefono,$id]); }
                 else { hrun($db,"INSERT INTO usuarios(nombre,correo,password_hash,rol,activo) VALUES(?,?,?,'veterinario',1)",[$nombre,$correo,password_hash($pass,PASSWORD_DEFAULT)]); $uid=$db->lastInsertId(); hrun($db,'INSERT INTO veterinarios(usuario_id,cedula_profesional,especialidad,telefono,activo) VALUES(?,?,?,?,1)',[$uid,$cedula,$especialidad,$telefono]); }
