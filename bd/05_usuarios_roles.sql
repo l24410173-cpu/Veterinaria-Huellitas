@@ -9,7 +9,7 @@ CREATE ROLE 'rol_huellitas_app'@'%';
 
 -- Permisos necesarios para los modulos actualmente implementados.
 GRANT SELECT, INSERT, UPDATE ON veterinaria_huellitas.usuarios TO 'rol_huellitas_app'@'%';
-GRANT SELECT ON veterinaria_huellitas.clientes TO 'rol_huellitas_app'@'%';
+GRANT SELECT, INSERT, UPDATE ON veterinaria_huellitas.clientes TO 'rol_huellitas_app'@'%';
 GRANT SELECT, INSERT, UPDATE ON veterinaria_huellitas.veterinarios TO 'rol_huellitas_app'@'%';
 GRANT SELECT, INSERT ON veterinaria_huellitas.mascotas TO 'rol_huellitas_app'@'%';
 GRANT SELECT, INSERT, UPDATE ON veterinaria_huellitas.servicios TO 'rol_huellitas_app'@'%';
@@ -45,4 +45,8 @@ GRANT EXECUTE ON FUNCTION veterinaria_huellitas.fn_total_pagado_cliente
 TO 'rol_huellitas_app'@'%';
 
 GRANT EXECUTE ON PROCEDURE veterinaria_huellitas.sp_historial_mascota
+TO 'rol_huellitas_app'@'%';
+
+GRANT UPDATE (nombre, especie, raza, fecha_nacimiento, peso, sexo, notas)
+ON veterinaria_huellitas.mascotas
 TO 'rol_huellitas_app'@'%';
