@@ -618,6 +618,7 @@ if ($page === 'citas') {
 
 
 require __DIR__ . '/../cliente.php';
+require __DIR__ . '/../agenda_veterinario.php';
 require __DIR__ . '/../modulos.php';
 
 if ($page === 'dashboard') {
@@ -693,9 +694,13 @@ foreach ($items as [$name, $desc]) {
             'Mis pagos' => '/?page=mis_pagos',
             default => '#',
         };
-    } elseif ($user['rol'] === 'veterinario' && in_array($name, ['Consultas','Diagnósticos','Recetas'], true)) {
-        $url = '/?page=clinica';
-    }
+    } elseif ($user['rol'] === 'veterinario') {
+    $url = match ($name) {
+        'Mi agenda' => '/?page=mi_agenda',
+        'Consultas', 'Diagnósticos', 'Recetas' => '/?page=clinica',
+        default => '#',
+    };
+}
 
 if ($user['rol'] === 'administrador') {
     if ($name === 'Clientes') {
