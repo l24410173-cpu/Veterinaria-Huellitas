@@ -350,6 +350,7 @@ if ($page === 'citas') {
 
 require __DIR__ . '/../cliente.php';
 require __DIR__ . '/../agenda_veterinario.php';
+require __DIR__ . '/../reportes_pdf.php';
 require __DIR__ . '/../modulos.php';
 
 if ($page === 'dashboard') {
@@ -414,7 +415,7 @@ foreach ($items as [$name, $desc]) {
             'Atención clínica' => '/?page=clinica',
             'Catálogos' => '/?page=catalogos',
             'Pagos' => '/?page=pagos',
-            'Reportes' => '/?page=reportes',
+            'Reportes' => '/?page=reportes_pdf',
             default => '#',
         };
     } elseif ($user['rol'] === 'cliente') {

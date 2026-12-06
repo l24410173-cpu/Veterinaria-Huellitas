@@ -50,3 +50,6 @@ TO 'rol_huellitas_app'@'%';
 GRANT UPDATE (nombre, especie, raza, fecha_nacimiento, peso, sexo, notas)
 ON veterinaria_huellitas.mascotas
 TO 'rol_huellitas_app'@'%';
+
+GRANT SELECT ON veterinaria_huellitas.v_mascotas_atendidas
+TO 'rol_huellitas_app'@'%';
