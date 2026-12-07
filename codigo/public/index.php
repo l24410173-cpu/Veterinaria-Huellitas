@@ -1,12 +1,60 @@
 <?php
 declare(strict_types=1);
+// Los errores internos se registran en el servidor, no en la respuesta HTTP.
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
+error_reporting(E_ALL);
+set_exception_handler(static function (Throwable $ex): void {
+    error_log('Huellitas: '.get_class($ex).' ('.$ex->getCode().')');
+    if (!headers_sent()) {
+        http_response_code(500);
+        header('Content-Type: text/html; charset=UTF-8');
+    }
+    echo '<p>No fue posible completar la solicitud. Intenta nuevamente o contacta al administrador.</p><p><a href="/">Volver al inicio</a></p>';
+});
+ini_set('session.use_strict_mode', '1');
+ini_set('session.use_only_cookies', '1');
+session_set_cookie_params([
+    'lifetime' => 0,
+    'path' => '/',
+    'secure' => !empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off',
+    'httponly' => true,
+    'samesite' => 'Lax',
+]);
 session_start();
+header('Cache-Control: no-store');
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: DENY');
+header('Referrer-Policy: no-referrer');
 require_once dirname(__DIR__) . '/config/Database.php';
+
+function tokenFormulario(): string {
+    return $_SESSION['seguridad_csrf'] ??= bin2hex(random_bytes(32));
+}
+function comprobarFormulario(): void {
+    $token = $_POST['csrf_seguridad'] ?? null;
+    if (!is_string($token) || !hash_equals(tokenFormulario(), $token)) {
+        http_response_code(403);
+        echo pageStart('Formulario no válido'), '<main class="panel"><h1>403 · Formulario no válido</h1><p>Recarga la página e intenta nuevamente.</p><a href="/">Volver al inicio</a></main>', pageEnd();
+        exit;
+    }
+}
 
 function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 function go(string $path): never { header('Location: ' . $path); exit; }
 function requireRole(array $roles): void {
     if (empty($_SESSION['user'])) go('/');
+    // Revalidar permisos en cada solicitud protegida, incluso con sesiones antiguas.
+    $stmt = Database::connection()->prepare('SELECT id,nombre,correo,rol,activo FROM usuarios WHERE id=? LIMIT 1');
+    $stmt->execute([$_SESSION['user']['id']]);
+    $actual = $stmt->fetch();
+    $stmt->closeCursor();
+    if (!$actual || (int)$actual['activo'] !== 1 || $actual['rol'] !== $_SESSION['user']['rol']) {
+        $_SESSION = [];
+        session_regenerate_id(true);
+        go('/');
+    }
+    $_SESSION['user'] = ['id'=>(int)$actual['id'], 'nombre'=>$actual['nombre'], 'correo'=>$actual['correo'], 'rol'=>$actual['rol']];
     if (!in_array($_SESSION['user']['rol'], $roles, true)) {
         http_response_code(403);
         echo pageStart('Acceso denegado'), '<main class="panel"><h1>403 · Acceso denegado</h1><p>No tienes permisos para consultar esta pantalla.</p><a href="/?page=dashboard">Volver al inicio</a></main>', pageEnd();
@@ -19,8 +67,19 @@ function pageStart(string $title): string {
 function pageEnd(): string { return '</body></html>'; }
 $error = '';
 $page = $_GET['page'] ?? 'login';
+// Los formularios actuales solo aceptan campos escalares.
+foreach ([$_GET, $_POST] as $campos) {
+    foreach ($campos as $valor) {
+        if (!is_string($valor)) {
+            http_response_code(400);
+            echo pageStart('Solicitud no válida'), '<main class="panel"><p>Solicitud no válida.</p><a href="/">Volver al inicio</a></main>', pageEnd();
+            exit;
+        }
+    }
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'login') {
+    comprobarFormulario();
     $email = trim((string)($_POST['correo'] ?? ''));
     $password = (string)($_POST['password'] ?? '');
     if (!filter_var($email, FILTER_VALIDATE_EMAIL) || $password === '') {
@@ -32,13 +91,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'login
             $user = $stmt->fetch();
             if ($user && (int)$user['activo'] === 1 && password_verify($password, $user['password_hash'])) {
                 session_regenerate_id(true);
+                $_SESSION = [];
                 $_SESSION['user'] = ['id'=>(int)$user['id'], 'nombre'=>$user['nombre'], 'correo'=>$user['correo'], 'rol'=>$user['rol']];
                 go('/?page=dashboard');
             }
             $error = 'No fue posible iniciar sesión. Verifica tus datos o contacta al administrador.';
         } catch (Throwable $ex) {
-    $error = 'ERROR REAL: ' . $ex->getMessage();
-}
+            error_log('Inicio de sesión: '.get_class($ex).' ('.$ex->getCode().')');
+            $error = 'No fue posible iniciar sesión en este momento. Intenta nuevamente.';
+        }
     }
 }
 if ($page === 'logout') {
@@ -61,6 +122,7 @@ if ($page === 'mascotas') {
 
 if ($page === 'citas') {
     requireRole(['administrador']);
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') comprobarFormulario();
 
     $pdo = Database::connection();
     $citaError = '';
@@ -243,7 +305,7 @@ if ($page === 'citas') {
         echo '<p>Se necesitan mascotas, veterinarios y servicios activos para registrar una cita.</p>';
     } else {
         echo '<form method="post" action="/?page=citas">
-                <input type="hidden" name="action" value="crear_cita">
+                <input type="hidden" name="action" value="crear_cita"><input type="hidden" name="csrf_seguridad" value="'.e(tokenFormulario()).'">
 
                 <label for="mascota_id">Mascota</label>
                 <select id="mascota_id" name="mascota_id" required>
@@ -326,7 +388,7 @@ if ($page === 'citas') {
                     <td>'.e((string)($cita['motivo'] ?? '')).'</td>
                     <td>
                       <form method="post" action="/?page=citas">
-                        <input type="hidden" name="action" value="actualizar_estado">
+                        <input type="hidden" name="action" value="actualizar_estado"><input type="hidden" name="csrf_seguridad" value="'.e(tokenFormulario()).'">
                         <input type="hidden" name="cita_id" value="'.(int)$cita['id'].'">
                         <select name="nuevo_estado" required>
   <option value="Programada" '.($cita['estado'] === 'Programada' ? 'selected' : '').'>Programada</option>
@@ -386,7 +448,7 @@ if ($page === 'dashboard') {
                 $q = $pdo->prepare('SELECT COUNT(*) FROM consultas co JOIN citas c ON c.id=co.cita_id WHERE c.veterinario_id = ?'); $q->execute([$vetId]); $counts['consultas'] = (int)$q->fetchColumn();
             }
         }
-    } catch (Throwable $ex) { $dbError = 'No fue posible cargar los indicadores desde MySQL. Revisa codigo/.env y ejecuta el script SQL.'; }
+    } catch (Throwable $ex) { error_log('Indicadores: '.get_class($ex)); $dbError = 'No fue posible cargar los indicadores. Intenta nuevamente.'; }
     echo pageStart('Panel principal');
     echo '<header class="topbar"><div class="brand">🐾 Veterinaria Huellitas</div><div>'.e($user['nombre']).' <span class="role">'.e(ucfirst($user['rol'])).'</span> <a class="logout" href="/?page=logout">Cerrar sesión</a></div></header><main class="container"><section class="welcome"><p class="eyebrow">PANEL PRINCIPAL</p><h1>¡Hola, '.e($user['nombre']).'!</h1><p>Bienvenido al sistema de gestión veterinaria.</p></section>';
     if ($dbError) echo '<p class="alert">'.e($dbError).'</p>';
@@ -461,4 +523,4 @@ if (!empty($_SESSION['user'])) go('/?page=dashboard');
 echo pageStart('Inicio de sesión');
 echo '<main class="login-wrap"><section class="login-card"><div class="logo">🐾</div><p class="eyebrow">SISTEMA WEB DE GESTIÓN</p><h1>Veterinaria Huellitas</h1><p class="muted">Inicia sesión para continuar</p>';
 if ($error !== '') echo '<div class="alert">'.e($error).'</div>';
-echo '<form method="post" action="/"><input type="hidden" name="action" value="login"><label for="correo">Correo electrónico</label><input id="correo" name="correo" type="email" autocomplete="username" required placeholder="usuario@huellitas.test"><label for="password">Contraseña</label><input id="password" name="password" type="password" autocomplete="current-password" required placeholder="Ingresa tu contraseña"><button type="submit">Iniciar sesión</button></form><div class="demo"><strong>Cuentas de demostración</strong><p>admin@huellitas.test · cliente@huellitas.test · veterinario@huellitas.test</p><p>Contraseña para todas: <code>Huellitas123*</code></p></div></section></main>', pageEnd();
+echo '<form method="post" action="/"><input type="hidden" name="action" value="login"><input type="hidden" name="csrf_seguridad" value="'.e(tokenFormulario()).'"><label for="correo">Correo electrónico</label><input id="correo" name="correo" type="email" autocomplete="username" required placeholder="usuario@huellitas.test"><label for="password">Contraseña</label><input id="password" name="password" type="password" autocomplete="current-password" required placeholder="Ingresa tu contraseña"><button type="submit">Iniciar sesión</button></form><div class="demo"><strong>Cuentas de demostración</strong><p>admin@huellitas.test · cliente@huellitas.test · veterinario@huellitas.test</p><p>Contraseña para todas: <code>Huellitas123*</code></p></div></section></main>', pageEnd();
