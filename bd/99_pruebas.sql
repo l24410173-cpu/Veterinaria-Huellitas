@@ -111,8 +111,33 @@ SELECT '05A - Funcion: cliente valido' AS prueba;
 SET @p99_total = fn_total_pagado_cliente(@p99_cliente);
 SET @p99_esperado = (SELECT COALESCE(SUM(monto), 0.00) FROM v_pagos_detalle WHERE cliente_id = @p99_cliente AND estado_pago = 'Pagado');
 SELECT @p99_total AS total_funcion, @p99_esperado AS total_vista, IF(@p99_total = @p99_esperado, 'OK', 'FALLO') AS comparacion;
-SELECT '05B - Funcion: cliente inexistente (resultado esperado: 0.00)' AS prueba;
-SELECT fn_total_pagado_cliente(0) AS total_inexistente, IF(fn_total_pagado_cliente(0) = 0, 'OK', 'FALLO') AS caso_sin_cliente;
+SELECT '05B - RECHAZO esperado: El cliente no existe' AS prueba;
+
+DELIMITER //
+
+DROP PROCEDURE IF EXISTS sp_prueba_cliente_inexistente//
+
+CREATE PROCEDURE sp_prueba_cliente_inexistente()
+BEGIN
+    DECLARE v_error BOOLEAN DEFAULT FALSE;
+    DECLARE v_total DECIMAL(10,2) DEFAULT NULL;
+
+    DECLARE CONTINUE HANDLER FOR SQLSTATE '45000'
+        SET v_error = TRUE;
+
+    SELECT fn_total_pagado_cliente(0) INTO v_total;
+
+    IF v_error THEN
+        SELECT 'OK - Se rechazo correctamente al cliente inexistente' AS resultado;
+    ELSE
+        SELECT 'FALLO - La funcion acepto al cliente inexistente' AS resultado;
+    END IF;
+END//
+
+DELIMITER ;
+
+CALL sp_prueba_cliente_inexistente();
+DROP PROCEDURE sp_prueba_cliente_inexistente;
 
 -- 06: validacion BEFORE INSERT de pagos, con SQL directo.
 -- Todos los cambios de pagos y su auditoria se revierten juntos.

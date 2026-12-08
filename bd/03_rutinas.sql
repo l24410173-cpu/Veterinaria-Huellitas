@@ -161,7 +161,17 @@ RETURNS DECIMAL(10,2)
 READS SQL DATA
 BEGIN
     DECLARE v_total DECIMAL(10,2) DEFAULT 0.00;
+    DECLARE v_existe INT DEFAULT 0;
 
+SELECT COUNT(*)
+INTO v_existe
+FROM clientes
+WHERE id = p_cliente_id;
+
+IF p_cliente_id IS NULL OR v_existe = 0 THEN
+    SIGNAL SQLSTATE '45000'
+    SET MESSAGE_TEXT = 'El cliente no existe';
+END IF;
     SELECT COALESCE(SUM(p.monto), 0.00)
     INTO v_total
     FROM pagos p

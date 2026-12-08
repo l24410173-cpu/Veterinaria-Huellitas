@@ -448,7 +448,10 @@ if ($page === 'dashboard') {
                 $q = $pdo->prepare('SELECT COUNT(*) FROM consultas co JOIN citas c ON c.id=co.cita_id WHERE c.veterinario_id = ?'); $q->execute([$vetId]); $counts['consultas'] = (int)$q->fetchColumn();
             }
         }
-    } catch (Throwable $ex) { error_log('Indicadores: '.get_class($ex)); $dbError = 'No fue posible cargar los indicadores. Intenta nuevamente.'; }
+    } catch (Throwable $ex) {
+    error_log('Indicadores: '.get_class($ex));
+    $dbError = 'No fue posible cargar los indicadores. Intenta nuevamente.';
+}
     echo pageStart('Panel principal');
     echo '<header class="topbar"><div class="brand">🐾 Veterinaria Huellitas</div><div>'.e($user['nombre']).' <span class="role">'.e(ucfirst($user['rol'])).'</span> <a class="logout" href="/?page=logout">Cerrar sesión</a></div></header><main class="container"><section class="welcome"><p class="eyebrow">PANEL PRINCIPAL</p><h1>¡Hola, '.e($user['nombre']).'!</h1><p>Bienvenido al sistema de gestión veterinaria.</p></section>';
     if ($dbError) echo '<p class="alert">'.e($dbError).'</p>';
