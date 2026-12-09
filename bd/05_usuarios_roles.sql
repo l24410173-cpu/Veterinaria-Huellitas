@@ -33,8 +33,6 @@ GRANT EXECUTE ON PROCEDURE veterinaria_huellitas.sp_registrar_consulta TO 'rol_h
 CREATE USER 'huellitas_app'@'127.0.0.1' IDENTIFIED BY RANDOM PASSWORD;
 GRANT 'rol_huellitas_app'@'%' TO 'huellitas_app'@'127.0.0.1';
 SET DEFAULT ROLE 'rol_huellitas_app'@'%' TO 'huellitas_app'@'127.0.0.1';
-GRANT EXECUTE ON FUNCTION veterinaria_huellitas.fn_total_pagado_cliente
-TO 'huellitas_app'@'127.0.0.1';
 
 -- Permisos de lectura para los reportes.
 GRANT SELECT ON veterinaria_huellitas.v_citas_detalle

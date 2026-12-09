@@ -302,7 +302,7 @@ La aplicación utiliza una sola cuenta MySQL de conexión, no una cuenta distint
 | `sp_historial_mascota` | EXECUTE |
 | `fn_total_pagado_cliente` | EXECUTE |
 
-Además, el instalador otorga `EXECUTE` sobre `fn_total_pagado_cliente` directamente a `huellitas_app`@`127.0.0.1`, así como al rol `rol_huellitas_app`@`%`. No se concede `DELETE` ni privilegio global `ALL PRIVILEGES` a la cuenta de aplicación. La tabla `bitacora_pagos` se alimenta mediante los disparadores de auditoría.
+El permiso `EXECUTE` sobre `fn_total_pagado_cliente` se concede mediante el rol `rol_huellitas_app`@`%`, evitando privilegios directos redundantes. No se concede `DELETE` ni privilegio global `ALL PRIVILEGES` a la cuenta de aplicación. La tabla `bitacora_pagos` se alimenta mediante los disparadores de auditoría.
 
 **Importante:** los privilegios MySQL son los permisos técnicos de la cuenta compartida por PDO. La separación entre administrador, cliente y veterinario se aplica en PHP mediante sesión, rol y filtros de pertenencia; no son tres cuentas MySQL diferentes.
 
