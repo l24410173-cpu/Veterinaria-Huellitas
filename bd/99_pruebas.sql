@@ -3,7 +3,7 @@
 -- mysql --default-character-set=utf8mb4 -u root -p --force -t veterinaria_huellitas < 99_pruebas.sql
 -- Requiere 01 a 06 instalados. No ejecutar simultaneamente con la aplicacion.
 -- Los ERROR 1644 (45000) indicados son esperados: --force permite continuar.
--- La funcion total pagado devuelve cero para un cliente inexistente; no genera SIGNAL.
+-- La funcion total pagado genera SQLSTATE 45000 si el cliente no existe.
 -- Se usan identificadores obtenidos de la BD y una marca exclusiva por ejecucion.
 -- Las rutinas hacen COMMIT propio: se eliminan sus registros de prueba al final.
 -- Los AUTO_INCREMENT pueden avanzar incluso con ROLLBACK; no se reinician.
