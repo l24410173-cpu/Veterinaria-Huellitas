@@ -231,7 +231,7 @@ La base de datos se llama `veterinaria_huellitas` y está organizada en 14 tabla
 
 | Tabla | Descripción |
 |---|---|
-| `usuarios` | Almacena las cuentas de acceso, contraseñas cifradas mediante hash, roles y estado. |
+| `usuarios` | Almacena las cuentas de acceso, contraseñas almacenadas mediante hash, roles y estado. |
 | `clientes` | Guarda la información de los clientes relacionada con su usuario. |
 | `veterinarios` | Guarda los datos profesionales de los veterinarios relacionados con sus usuarios. |
 | `mascotas` | Registra las mascotas y el cliente al que pertenecen. |
@@ -306,7 +306,7 @@ erDiagram
 
     CLIENTES {
         int id PK
-        int usuario_id FK
+        int usuario_id FK,UK
         varchar telefono
         varchar direccion
         varchar ciudad
@@ -314,7 +314,7 @@ erDiagram
 
     VETERINARIOS {
         int id PK
-        int usuario_id FK
+        int usuario_id FK,UK
         varchar cedula_profesional UK
         varchar especialidad
         varchar telefono
@@ -454,6 +454,7 @@ Veterinaria-Huellitas/
 │   ├── 04_disparadores.sql
 │   ├── 05_usuarios_roles.sql
 │   ├── 06_datos.sql
+│   ├── 99_pruebas.sql
 │   └── instalar.sql
 │
 ├── codigo/
@@ -461,7 +462,8 @@ Veterinaria-Huellitas/
 │   │   └── Database.php
 │   ├── public/
 │   │   ├── index.php
-│   │   └── diagnostico.php
+│   │   └── assets/
+│   │       └── style.css
 │   ├── admin_clientes.php
 │   ├── admin_mascotas.php
 │   ├── agenda_veterinario.php
@@ -471,7 +473,10 @@ Veterinaria-Huellitas/
 │   ├── reportes_pdf.php
 │   └── .env.example
 │
-└── readme.md
+├── docs/
+│   └── manual_tecnico.md
+│
+└── README.md
 ```
 
 ## 13. Seguridad y manejo de información
