@@ -63,21 +63,28 @@ Entrar a la carpeta del proyecto:
 ```bash
 cd Veterinaria-Huellitas
 ```
-
 ### 4.2 Crear la base de datos
 
-El proyecto incluye el instalador `bd/instalar.sql`, que ejecuta los scripts de creación de tablas, vistas, rutinas, disparadores, roles y datos de prueba.
+El proyecto incluye el instalador `bd/instalar.sql`, que ejecuta los scripts de creación de tablas, vistas, procedimientos, funciones, disparadores, roles y datos de prueba.
 
-Desde la carpeta raíz del proyecto se puede ejecutar:
+El instalador debe ejecutarse desde la carpeta `bd`, utilizando el cliente interactivo de MySQL.
 
-```bash
-mysql -u root -p < bd/instalar.sql
+Desde PowerShell:
+
+```powershell
+cd .\bd
+mysql -u root -p
 ```
 
-También se puede abrir el archivo `bd/instalar.sql` desde MySQL Workbench y ejecutarlo.
+Después de ingresar la contraseña, ejecutar dentro del cliente MySQL:
 
-**Importante:** el script `bd/01_esquema.sql` contiene `DROP DATABASE IF EXISTS`. Por eso, el instalador está pensado para una instalación limpia y puede eliminar la base de datos existente. Antes de ejecutarlo sobre una instalación que contenga información, se debe realizar un respaldo.
+```sql
+SOURCE instalar.sql;
+```
 
+El instalador ejecuta los archivos SQL en el orden correspondiente.
+
+**Importante:** el script `01_esquema.sql` contiene `DROP DATABASE IF EXISTS`. El instalador está pensado para una instalación limpia y puede eliminar la base de datos existente. Antes de ejecutarlo sobre una instalación con información, realiza un respaldo.
 ### 4.3 Configurar las credenciales
 
 Copiar el archivo de ejemplo:
