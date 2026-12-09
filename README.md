@@ -73,10 +73,20 @@ Desde PowerShell:
 
 ```powershell
 cd .\bd
-mysql -u root -p
+mysql --no-defaults --commands=ON --default-character-set=utf8mb4 --protocol=TCP -h 127.0.0.1 -P 3306 -u root -p
 ```
 
-Después de ingresar la contraseña, ejecutar dentro del cliente MySQL:
+La instalación se comprobó con MySQL 9.7.2. El parámetro `--commands=ON` permite ejecutar las instrucciones `SOURCE` anidadas del instalador. Si se utiliza una versión anterior del cliente que no admite este parámetro y ya tiene habilitado `SOURCE`, se puede omitir.
+
+El puerto `3306` corresponde a la instancia predeterminada del ejemplo. Si se utiliza una instancia independiente de pruebas, cambiarlo por el puerto correspondiente (por ejemplo, `3307`).
+
+Después de ingresar la contraseña, comprobar el puerto y el directorio de datos dentro del cliente MySQL:
+
+```sql
+SELECT @@port, @@datadir;
+```
+
+Solo si ambos corresponden a la instancia que se desea instalar, ejecutar:
 
 ```sql
 SOURCE instalar.sql;
@@ -84,12 +94,20 @@ SOURCE instalar.sql;
 
 El instalador ejecuta los archivos SQL en el orden correspondiente.
 
-**Importante:** el script `01_esquema.sql` contiene `DROP DATABASE IF EXISTS`. El instalador está pensado para una instalación limpia y puede eliminar la base de datos existente. Antes de ejecutarlo sobre una instalación con información, realiza un respaldo.
+**Importante:** el script `01_esquema.sql` contiene `DROP DATABASE IF EXISTS`. El instalador está pensado para una instalación limpia y puede eliminar la base de datos existente. Antes de ejecutarlo sobre una instalación con información, realiza un respaldo. Para comprobar que el instalador es repetible, utilizar una instancia de pruebas independiente, sin afectar la base de datos original.
+
+Guardar de forma privada la contraseña generada para `huellitas_app` durante la instalación. Al terminar, salir del cliente MySQL:
+
+```sql
+EXIT;
+```
+
 ### 4.3 Configurar las credenciales
 
-Copiar el archivo de ejemplo:
+Regresar a la raíz del repositorio desde la carpeta `bd` y copiar el archivo de ejemplo si todavía no existe `codigo/.env`:
 
 ```powershell
+cd ..
 Copy-Item .\codigo\.env.example .\codigo\.env
 ```
 
@@ -103,6 +121,8 @@ DB_USER=huellitas_app
 DB_PASS=
 APP_ENV=development
 ```
+
+Ajustar `DB_PORT` al puerto de la instancia instalada; si se utilizó el puerto `3307`, establecer `DB_PORT=3307` en la copia de pruebas de la aplicación. No modificar el archivo `.env` de la aplicación original para realizar pruebas independientes.
 
 El script de usuarios y roles crea la cuenta de aplicación `huellitas_app` con una contraseña generada por MySQL. Se debe utilizar la contraseña que devuelve MySQL durante la instalación y colocarla en `DB_PASS`.
 

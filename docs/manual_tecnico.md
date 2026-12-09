@@ -410,10 +410,10 @@ Desde PowerShell, entrar a la carpeta `bd` y abrir el cliente MySQL:
 
 ```powershell
 cd .\bd
-mysql -u root -p
+mysql --no-defaults --commands=ON --default-character-set=utf8mb4 --protocol=TCP -h 127.0.0.1 -P 3306 -u root -p
 ```
 
-Después de introducir la contraseña, en el indicador `mysql>` ejecutar:
+La instalación fue comprobada con MySQL 9.7.2. El parámetro `--commands=ON` habilita los comandos SOURCE anidados. En versiones anteriores que no admitan este parámetro y tengan SOURCE habilitado, puede omitirse. Si se utiliza una instancia independiente, ajustar el puerto correspondiente, por ejemplo 3307. Antes de ejecutar el instalador, verificar el puerto y directorio de datos mediante `SELECT @@port, @@datadir;`. Solo continuar si corresponden a la instancia deseada. En el indicador `mysql>` ejecutar:
 
 ```sql
 SOURCE instalar.sql;
@@ -447,7 +447,7 @@ DB_PASS=PEGAR_AQUI_LA_CONTRASENA_GENERADA_POR_MYSQL
 APP_ENV=development
 ```
 
-Sustituir únicamente el valor de `DB_PASS` por la contraseña aleatoria que devolvió MySQL. No subir `codigo/.env` a GitHub ni compartir su contraseña. El archivo `codigo/.env.example` contiene solo nombres de variables y valores de ejemplo.
+Ajustar `DB_PORT` al puerto de la instancia utilizada y sustituir el valor de `DB_PASS` por la contraseña aleatoria que devolvió MySQL. No subir `codigo/.env` a GitHub ni compartir su contraseña. El archivo `codigo/.env.example` contiene solo nombres de variables y valores de ejemplo.
 
 ### 6.5 Iniciar la aplicación
 
