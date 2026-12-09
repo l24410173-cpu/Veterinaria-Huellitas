@@ -3,7 +3,10 @@ USE veterinaria_huellitas;
 -- Recrear exclusivamente las cuentas y roles de este proyecto.
 DROP USER IF EXISTS 'huellitas_app'@'127.0.0.1';
 DROP USER IF EXISTS 'huellitas_app'@'localhost';
-DROP ROLE IF EXISTS 'rol_huellitas_lectura'@'%', 'rol_huellitas_operacion'@'%', 'rol_huellitas_app'@'%';
+DROP ROLE IF EXISTS
+    'rol_huellitas_lectura'@'%',
+    'rol_huellitas_operacion'@'%',
+    'rol_huellitas_app'@'%';
 
 CREATE ROLE 'rol_huellitas_app'@'%';
 

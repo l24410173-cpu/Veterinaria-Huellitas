@@ -467,10 +467,7 @@ El sistema contempla las siguientes medidas:
 - Los procedimientos y disparadores realizan validaciones para algunas operaciones importantes, especialmente citas y pagos.
 - La bitácora registra acciones de inserción y actualización de pagos.
 
-## 14. Video de demostración
-
-
-## 15. Git y entrega
+## 14. Git y entrega
 
 El proyecto se encuentra disponible en GitHub:
 
